@@ -1,0 +1,59 @@
+name: Update channels and TV guide
+
+on:
+  schedule:
+    - cron: "17 8 * * *"   # every day, ~3am Eastern
+  push:
+    branches: [main]
+    paths: ["*.py", ".github/workflows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build channel list
+        run: python3 build_lineup.py lineup.m3u
+
+      - name: Get iptv-org guide tool
+        run: |
+          git clone --depth 1 https://github.com/iptv-org/epg.git epg-tool
+          cd epg-tool && npm install --no-audit --no-fund
+
+      - name: Pick guide sources
+        run: python3 make_guide_channels.py lineup.m3u epg-tool custom.channels.xml
+
+      - name: Download TV guide
+        working-directory: epg-tool
+        run: |
+          npm run grab --- --channels=../custom.channels.xml --output=../guide.new.xml --days=3 --maxConnections=4 --timeout=20000 || true
+          if [ -s ../guide.new.xml ] && grep -q "<programme" ../guide.new.xml; then
+            mv ../guide.new.xml ../guide.xml
+          else
+            echo "Guide download came back empty; keeping yesterday's guide."
+          fi
+          rm -f ../guide.new.xml
+
+      - name: Save
+        run: |
+          rm -rf epg-tool custom.channels.xml
+          echo "channels: $(grep -c '^#EXTINF' lineup.m3u)  guide programmes: $(grep -c '<programme' guide.xml 2>/dev/null || echo 0)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lineup.m3u guide.xml 2>/dev/null || git add lineup.m3u
+          git diff --cached --quiet || git commit -m "Daily update $(date -u +%F)"
+          git push
