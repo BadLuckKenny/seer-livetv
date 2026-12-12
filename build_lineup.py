@@ -40,9 +40,29 @@ OFFICIAL = re.compile(r"(amagi\.tv|wurl\.(tv|com)|roku\.com|tubi\.io|nbcuni\.com
                       r"weigel\d*\.akamaized\.net|pluto\.tv|samsung|xumo|cbssports|nbcsports|"
                       r"reuters|scripps|newsmax|courttv|accuweather|pbskids\.org|cloudfront\.net)", re.I)
 
+# Cable-style channel numbers: each group starts at its own hundred, in LINEUP order.
+GROUP_BASE = {"News": 101, "Entertainment": 201, "Sports": 301, "Kids": 401, "Holiday": 501}
+
+
+def number_channels(entries):
+    """entries: list of (base_name, extinf, extra_lines, url). Returns them sorted, with tvg-chno set."""
+    order = list(LINEUP)
+    entries.sort(key=lambda e: (GROUP_BASE.get(LINEUP[e[0]], 900), order.index(e[0])))
+    next_num = dict(GROUP_BASE)
+    out = []
+    for base, inf, extra, url in entries:
+        group = LINEUP[base]
+        num = next_num.get(group, 901)
+        next_num[group] = num + 1
+        inf = re.sub(r'\s*tvg-chno="[^"]*"', "", inf)
+        inf = inf.replace("#EXTINF:-1", f'#EXTINF:-1 tvg-chno="{num}"', 1)
+        out.append((inf, extra, url))
+    return out
+
+
 def main(out_path):
     text = urllib.request.urlopen(SOURCE, timeout=60).read().decode("utf-8", "replace")
-    lines, out, found, cur = text.splitlines(), ["#EXTM3U"], set(), []
+    lines, entries, found, cur = text.splitlines(), [], set(), []
     for line in lines:
         if line.startswith("#EXTINF"):
             cur = [line]
@@ -57,9 +77,12 @@ def main(out_path):
                     and not re.match(r"^\d+\.\d+\.\d+\.\d+$", host) and "[Geo-blocked]" not in name):
                 inf = re.sub(r'group-title="[^"]*"', f'group-title="{LINEUP[base]}"', inf)
                 inf = inf.rsplit(",", 1)[0] + "," + base
-                out += [inf] + cur[1:] + [url]
+                entries.append((base, inf, cur[1:], url))
                 found.add(base)
             cur = []
+    out = ["#EXTM3U"]
+    for inf, extra, url in number_channels(entries):
+        out += [inf] + extra + [url]
     open(out_path, "w", encoding="utf-8").write("\n".join(out) + "\n")
     missing = sorted(set(LINEUP) - found)
     print(f"Wrote {len(found)} channels to {out_path}")
