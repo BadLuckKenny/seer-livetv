@@ -1,0 +1,6 @@
+{
+  "build": 12,
+  "versionCode": 112,
+  "apk": "Seerr.apk",
+  "notes": "Apps can now update themselves: you'll see this prompt whenever there's a new version."
+}
