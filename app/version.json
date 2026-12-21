@@ -1,6 +1,6 @@
 {
-  "build": 12,
-  "versionCode": 112,
+  "build": 13,
+  "versionCode": 113,
   "apk": "Seerr.apk",
-  "notes": "Apps can now update themselves: you'll see this prompt whenever there's a new version."
+  "notes": "New: a Trailer button on movie and show pages, next to Request."
 }
