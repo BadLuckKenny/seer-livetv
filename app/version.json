@@ -1,6 +1,6 @@
 {
-  "build": 13,
-  "versionCode": 113,
+  "build": 15,
+  "versionCode": 115,
   "apk": "Seerr.apk",
-  "notes": "New: a Trailer button on movie and show pages, next to Request."
+  "notes": "New: search for actors and open their page to see every movie and show they're in."
 }
